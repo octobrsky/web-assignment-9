@@ -7,42 +7,56 @@ import {
   patchBook,
   removeBook
 } from "./api/books.js";
+import { fetchAuthors, createAuthor, removeAuthor } from "./api/authors.js";
 import { StatsPanel } from "./components/StatsPanel.jsx";
+import { AuthorManager } from "./components/AuthorManager.jsx";
 import { FilterBar } from "./components/FilterBar.jsx";
 import { BookForm } from "./components/BookForm.jsx";
 import { BookList } from "./components/BookList.jsx";
+import { Pagination } from "./components/Pagination.jsx";
 
 export default function App() {
   const [books, setBooks] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [authors, setAuthors] = useState([]);
   const [stats, setStats] = useState(null);
+
   const [filters, setFilters] = useState({
     q: "",
     genre: "",
     read: "",
-    sort: "",
-    order: "asc"
+    author: "",
+    tag: "",
+    sort: "createdAt",
+    order: "asc",
+    limit: 5,
+    page: 1
   });
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [errorInfo, setErrorInfo] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [authorBusy, setAuthorBusy] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [editingBook, setEditingBook] = useState(null);
 
-  const loadData = useCallback(
+  const loadAll = useCallback(
     async (signal) => {
       setLoading(true);
-      setError("");
+      setErrorInfo(null);
       try {
-        const [booksData, statsData] = await Promise.all([
+        const [booksRes, statsData, authorsData] = await Promise.all([
           fetchBooks(filters, signal),
-          fetchStats(signal)
+          fetchStats(signal),
+          fetchAuthors(signal)
         ]);
-        setBooks(booksData);
+        setBooks(booksRes.books);
+        setTotalCount(booksRes.totalCount);
         setStats(statsData);
+        setAuthors(authorsData);
       } catch (err) {
         if (err.name === "AbortError") return;
-        setError(err.message);
+        setErrorInfo({ message: err.message, details: err.details || [] });
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
@@ -54,13 +68,45 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadData(controller.signal);
+    loadAll(controller.signal);
     return () => controller.abort();
-  }, [loadData]);
+  }, [loadAll]);
+
+  async function handleCreateAuthor(payload) {
+    setAuthorBusy(true);
+    setErrorInfo(null);
+    try {
+      await createAuthor(payload);
+      await loadAll();
+      return true;
+    } catch (err) {
+      setErrorInfo({ message: err.message, details: err.details || [] });
+      return false;
+    } finally {
+      setAuthorBusy(false);
+    }
+  }
+
+  async function handleDeleteAuthor(authorId) {
+    setAuthorBusy(true);
+    setErrorInfo(null);
+    try {
+      await removeAuthor(authorId);
+      if (filters.author === authorId) {
+        setFilters((prev) => ({ ...prev, author: "", page: 1 }));
+      } else {
+        await loadAll();
+      }
+    } catch (err) {
+      setErrorInfo({ message: err.message, details: err.details || [] });
+    } finally {
+      setAuthorBusy(false);
+    }
+  }
 
   async function handleFormSubmit(payload, editId) {
     setSubmitting(true);
-    setError("");
+    setErrorInfo(null);
     try {
       if (editId !== null) {
         await updateBookPut(editId, payload);
@@ -68,10 +114,10 @@ export default function App() {
       } else {
         await createBook(payload);
       }
-      await loadData();
+      await loadAll();
       return true;
     } catch (err) {
-      setError(err.message);
+      setErrorInfo({ message: err.message, details: err.details || [] });
       return false;
     } finally {
       setSubmitting(false);
@@ -80,14 +126,14 @@ export default function App() {
 
   async function handleToggleRead(book) {
     setBusyId(book.id);
-    setError("");
+    setErrorInfo(null);
     try {
       const nextRead = !book.read;
       const patchPayload = nextRead ? { read: true } : { read: false, rating: null };
       await patchBook(book.id, patchPayload);
-      await loadData();
+      await loadAll();
     } catch (err) {
-      setError(err.message);
+      setErrorInfo({ message: err.message, details: err.details || [] });
     } finally {
       setBusyId(null);
     }
@@ -95,28 +141,32 @@ export default function App() {
 
   async function handleRate(book, newRating) {
     setBusyId(book.id);
-    setError("");
+    setErrorInfo(null);
     try {
       await patchBook(book.id, { rating: newRating });
-      await loadData();
+      await loadAll();
     } catch (err) {
-      setError(err.message);
+      setErrorInfo({ message: err.message, details: err.details || [] });
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleDelete(id) {
+  async function handleDeleteBook(id) {
     setBusyId(id);
-    setError("");
+    setErrorInfo(null);
     try {
       await removeBook(id);
       if (editingBook && editingBook.id === id) {
         setEditingBook(null);
       }
-      await loadData();
+      if (books.length === 1 && filters.page > 1) {
+        setFilters((prev) => ({ ...prev, page: prev.page - 1 }));
+      } else {
+        await loadAll();
+      }
     } catch (err) {
-      setError(err.message);
+      setErrorInfo({ message: err.message, details: err.details || [] });
     } finally {
       setBusyId(null);
     }
@@ -126,18 +176,32 @@ export default function App() {
     <div className="app-container">
       <header className="app-header">
         <h1>Reading List</h1>
-        <p>Full-Stack REST API &amp; React Client</p>
+        <p>MongoDB + Mongoose &amp; React Full-Stack Application</p>
       </header>
 
-      {error && (
+      {errorInfo && (
         <div className="error-banner" role="alert">
-          <strong>Error:</strong> {error}
+          <strong>Error:</strong> {errorInfo.message}
+          {errorInfo.details.length > 0 && (
+            <ul className="error-details">
+              {errorInfo.details.map((d, idx) => (
+                <li key={idx}>{d}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
       <StatsPanel stats={stats} />
-      <FilterBar filters={filters} onChange={setFilters} />
+      <AuthorManager
+        authors={authors}
+        onCreateAuthor={handleCreateAuthor}
+        onDeleteAuthor={handleDeleteAuthor}
+        busy={authorBusy}
+      />
+      <FilterBar filters={filters} authors={authors} onChange={setFilters} />
       <BookForm
+        authors={authors}
         editingBook={editingBook}
         onSubmit={handleFormSubmit}
         onCancelEdit={() => setEditingBook(null)}
@@ -149,8 +213,14 @@ export default function App() {
         onToggleRead={handleToggleRead}
         onRate={handleRate}
         onEdit={setEditingBook}
-        onDelete={handleDelete}
+        onDelete={handleDeleteBook}
         busyId={busyId}
+      />
+      <Pagination
+        page={filters.page}
+        limit={filters.limit}
+        totalCount={totalCount}
+        onPageChange={(newPage) => setFilters((prev) => ({ ...prev, page: newPage }))}
       />
     </div>
   );
