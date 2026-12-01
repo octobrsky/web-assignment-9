@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import { applyToJSON } from "./toJSON.js";
 
 export const VALID_GENRES = ["fiction", "non-fiction", "science", "history", "fantasy", "other"];
-const currentYear = () => new Date().getFullYear();
 
 const bookSchema = new mongoose.Schema(
   {
@@ -22,11 +21,16 @@ const bookSchema = new mongoose.Schema(
       type: Number,
       required: [true, "Publication year is required"],
       min: [1000, "Year must be at least 1000"],
-      max: [currentYear, "Year cannot be in the future"],
-      validate: {
-        validator: Number.isInteger,
-        message: "Year must be an integer"
-      }
+      validate: [
+        {
+          validator: Number.isInteger,
+          message: "Year must be an integer"
+        },
+        {
+          validator: (v) => v <= new Date().getFullYear(),
+          message: "Year cannot be in the future"
+        }
+      ]
     },
     genre: {
       type: String,
