@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 import { applyToJSON } from "./toJSON.js";
 
-const currentYear = () => new Date().getFullYear();
-
 const authorSchema = new mongoose.Schema(
   {
     name: {
@@ -15,7 +13,7 @@ const authorSchema = new mongoose.Schema(
     born: {
       type: Number,
       min: [1000, "Birth year must be at least 1000"],
-      max: [currentYear, "Birth year cannot be in the future"],
+      max: [() => new Date().getFullYear(), "Birth year cannot be in the future"],
       validate: {
         validator: (v) => v === undefined || v === null || Number.isInteger(v),
         message: "Birth year must be an integer"
@@ -29,6 +27,7 @@ const authorSchema = new mongoose.Schema(
 );
 
 authorSchema.index({ name: 1 }, { unique: true });
+
 applyToJSON(authorSchema);
 
 export const Author = mongoose.model("Author", authorSchema);
