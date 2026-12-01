@@ -1,80 +1,46 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+import { request } from "./request.js";
 
-async function request(path, { method = "GET", body, signal } = {}) {
-  const headers = {};
-  const options = { method, headers, signal };
-
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(`${BASE_URL}${path}`, options);
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  let data = null;
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("application/json")) {
-    data = await response.json();
-  }
-
-  if (!response.ok) {
-    const message = data && data.error ? data.error : `Request failed with status ${response.status}`;
-    throw new Error(message);
-  }
-
-  return data;
-}
-
-export function fetchBooks(params = {}, signal) {
+export async function fetchBooks(params = {}, signal) {
   const searchParams = new URLSearchParams();
 
-  if (params.q && params.q.trim() !== "") {
-    searchParams.set("q", params.q.trim());
-  }
-  if (params.genre) {
-    searchParams.set("genre", params.genre);
-  }
-  if (params.read !== undefined && params.read !== "") {
-    searchParams.set("read", params.read);
-  }
-  if (params.sort) {
-    searchParams.set("sort", params.sort);
-  }
-  if (params.order) {
-    searchParams.set("order", params.order);
-  }
-  if (params.limit) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params.page) {
-    searchParams.set("page", String(params.page));
-  }
+  if (params.q && params.q.trim() !== "") searchParams.set("q", params.q.trim());
+  if (params.genre) searchParams.set("genre", params.genre);
+  if (params.read !== undefined && params.read !== "") searchParams.set("read", params.read);
+  if (params.author) searchParams.set("author", params.author);
+  if (params.tag && params.tag.trim() !== "") searchParams.set("tag", params.tag.trim());
+  if (params.sort) searchParams.set("sort", params.sort);
+  if (params.order) searchParams.set("order", params.order);
+  if (params.limit) searchParams.set("limit", String(params.limit));
+  if (params.page) searchParams.set("page", String(params.page));
 
   const queryString = searchParams.toString();
   const path = queryString ? `/api/books?${queryString}` : "/api/books";
-  return request(path, { signal });
+  const { data, headers } = await request(path, { signal });
+  const totalCount = Number(headers.get("X-Total-Count") ?? data.length);
+
+  return { books: data, totalCount };
 }
 
-export function fetchStats(signal) {
-  return request("/api/stats", { signal });
+export async function fetchStats(signal) {
+  const { data } = await request("/api/stats", { signal });
+  return data;
 }
 
-export function createBook(bookData) {
-  return request("/api/books", { method: "POST", body: bookData });
+export async function createBook(bookData) {
+  const { data } = await request("/api/books", { method: "POST", body: bookData });
+  return data;
 }
 
-export function updateBookPut(id, bookData) {
-  return request(`/api/books/${id}`, { method: "PUT", body: bookData });
+export async function updateBookPut(id, bookData) {
+  const { data } = await request(`/api/books/${id}`, { method: "PUT", body: bookData });
+  return data;
 }
 
-export function patchBook(id, partialData) {
-  return request(`/api/books/${id}`, { method: "PATCH", body: partialData });
+export async function patchBook(id, partialData) {
+  const { data } = await request(`/api/books/${id}`, { method: "PATCH", body: partialData });
+  return data;
 }
 
-export function removeBook(id) {
-  return request(`/api/books/${id}`, { method: "DELETE" });
+export async function removeBook(id) {
+  await request(`/api/books/${id}`, { method: "DELETE" });
 }
