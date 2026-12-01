@@ -1,5 +1,6 @@
 export function BookItem({ book, onToggleRead, onRate, onEdit, onDelete, busyId }) {
   const isBusy = busyId === book.id;
+  const authorName = book.author?.name || "Unknown Author";
 
   return (
     <article className="book-item">
@@ -9,8 +10,17 @@ export function BookItem({ book, onToggleRead, onRate, onEdit, onDelete, busyId 
           <span className="badge">{book.genre}</span>
         </div>
         <p className="book-meta">
-          by <strong>{book.author}</strong> · {book.year}
+          by <strong>{authorName}</strong> · {book.year}
         </p>
+        {Array.isArray(book.tags) && book.tags.length > 0 && (
+          <div className="book-tags">
+            {book.tags.map((tag) => (
+              <span key={tag} className="tag-pill">
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="book-actions">

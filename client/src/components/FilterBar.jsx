@@ -4,15 +4,18 @@ const DEFAULT_FILTERS = {
   q: "",
   genre: "",
   read: "",
-  sort: "",
+  author: "",
+  tag: "",
+  sort: "createdAt",
   order: "asc"
 };
 
-export function FilterBar({ filters, onChange }) {
+export function FilterBar({ filters, authors, onChange }) {
   function handleField(field, value) {
     onChange({
       ...filters,
-      [field]: value
+      [field]: value,
+      page: 1
     });
   }
 
@@ -20,7 +23,9 @@ export function FilterBar({ filters, onChange }) {
     filters.q !== "" ||
     filters.genre !== "" ||
     filters.read !== "" ||
-    filters.sort !== "" ||
+    filters.author !== "" ||
+    filters.tag !== "" ||
+    filters.sort !== "createdAt" ||
     filters.order !== "asc";
 
   return (
@@ -28,10 +33,23 @@ export function FilterBar({ filters, onChange }) {
       <div className="filter-grid">
         <input
           type="search"
-          placeholder="Search title or author..."
+          placeholder="Search book title..."
           value={filters.q}
           onChange={(e) => handleField("q", e.target.value)}
         />
+
+        <select
+          value={filters.author}
+          onChange={(e) => handleField("author", e.target.value)}
+          aria-label="Filter by author"
+        >
+          <option value="">All Authors</option>
+          {authors.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
 
         <select
           value={filters.genre}
@@ -56,14 +74,20 @@ export function FilterBar({ filters, onChange }) {
           <option value="false">Unread</option>
         </select>
 
+        <input
+          type="text"
+          placeholder="Filter by tag..."
+          value={filters.tag}
+          onChange={(e) => handleField("tag", e.target.value)}
+        />
+
         <select
           value={filters.sort}
           onChange={(e) => handleField("sort", e.target.value)}
           aria-label="Sort by field"
         >
-          <option value="">Sort: Default (ID)</option>
+          <option value="createdAt">Sort: Created Date</option>
           <option value="title">Title</option>
-          <option value="author">Author</option>
           <option value="year">Year</option>
           <option value="rating">Rating</option>
         </select>
@@ -81,7 +105,7 @@ export function FilterBar({ filters, onChange }) {
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => onChange(DEFAULT_FILTERS)}
+            onClick={() => onChange({ ...DEFAULT_FILTERS, limit: filters.limit, page: 1 })}
           >
             Reset Filters
           </button>
