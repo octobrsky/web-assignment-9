@@ -1,46 +1,60 @@
-import { request } from "./request.js";
+import { apiRequest } from "./request.js";
 
-export async function fetchBooks(params = {}, signal) {
+function buildQuery(params = {}) {
   const searchParams = new URLSearchParams();
-
-  if (params.q && params.q.trim() !== "") searchParams.set("q", params.q.trim());
-  if (params.genre) searchParams.set("genre", params.genre);
-  if (params.read !== undefined && params.read !== "") searchParams.set("read", params.read);
-  if (params.author) searchParams.set("author", params.author);
-  if (params.tag && params.tag.trim() !== "") searchParams.set("tag", params.tag.trim());
-  if (params.sort) searchParams.set("sort", params.sort);
-  if (params.order) searchParams.set("order", params.order);
-  if (params.limit) searchParams.set("limit", String(params.limit));
-  if (params.page) searchParams.set("page", String(params.page));
-
-  const queryString = searchParams.toString();
-  const path = queryString ? `/api/books?${queryString}` : "/api/books";
-  const { data, headers } = await request(path, { signal });
-  const totalCount = Number(headers.get("X-Total-Count") ?? data.length);
-
-  return { books: data, totalCount };
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      searchParams.set(key, String(value).trim());
+    }
+  }
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : "";
 }
 
-export async function fetchStats(signal) {
-  const { data } = await request("/api/stats", { signal });
+export async function listBooks(filters = {}, signal) {
+  const qs = buildQuery(filters);
+  const { data, headers } = await apiRequest(`/api/books${qs}`, { signal });
+  const totalHeader = headers.get("X-Total-Count");
+  const total = totalHeader !== null ? Number(totalHeader) : Array.isArray(data) ? data.length : 0;
+  return { books: Array.isArray(data) ? data : [], total };
+}
+
+export async function getBook(id, signal) {
+  const { data } = await apiRequest(`/api/books/${id}`, { signal });
   return data;
 }
 
 export async function createBook(bookData) {
-  const { data } = await request("/api/books", { method: "POST", body: bookData });
+  const { data } = await apiRequest("/api/books", {
+    method: "POST",
+    body: bookData
+  });
   return data;
 }
 
-export async function updateBookPut(id, bookData) {
-  const { data } = await request(`/api/books/${id}`, { method: "PUT", body: bookData });
+export async function updateBook(id, bookData) {
+  const { data } = await apiRequest(`/api/books/${id}`, {
+    method: "PUT",
+    body: bookData
+  });
   return data;
 }
 
-export async function patchBook(id, partialData) {
-  const { data } = await request(`/api/books/${id}`, { method: "PATCH", body: partialData });
+export async function patchBook(id, updates) {
+  const { data } = await apiRequest(`/api/books/${id}`, {
+    method: "PATCH",
+    body: updates
+  });
   return data;
 }
 
-export async function removeBook(id) {
-  await request(`/api/books/${id}`, { method: "DELETE" });
+export async function deleteBook(id) {
+  await apiRequest(`/api/books/${id}`, {
+    method: "DELETE"
+  });
+}
+
+export async function getStats(signal) {
+  const { data } = await apiRequest("/api/stats", { signal });
+  return data;
 }

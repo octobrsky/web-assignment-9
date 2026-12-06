@@ -1,15 +1,28 @@
-import { request } from "./request.js";
+import { apiRequest } from "./request.js";
 
-export async function fetchAuthors(signal) {
-  const { data } = await request("/api/authors", { signal });
-  return data;
+export async function listAuthors(signal) {
+  const { data } = await apiRequest("/api/authors", { signal });
+  return Array.isArray(data) ? data : [];
 }
 
 export async function createAuthor(authorData) {
-  const { data } = await request("/api/authors", { method: "POST", body: authorData });
+  const { data } = await apiRequest("/api/authors", {
+    method: "POST",
+    body: authorData
+  });
   return data;
 }
 
-export async function removeAuthor(id) {
-  await request(`/api/authors/${id}`, { method: "DELETE" });
+export async function patchAuthor(id, updates) {
+  const { data } = await apiRequest(`/api/authors/${id}`, {
+    method: "PATCH",
+    body: updates
+  });
+  return data;
+}
+
+export async function deleteAuthor(id) {
+  await apiRequest(`/api/authors/${id}`, {
+    method: "DELETE"
+  });
 }
