@@ -315,3 +315,30 @@ Keep-Alive: timeout=5
 
 ## Browser Network Tab — Preflight (`OPTIONS`) Request
 - Requests with `Authorization: Bearer <token>` send an `OPTIONS` preflight first; because `cors()` runs before `requireAuth`, the server returns `204 No Content` with CORS headers without requiring a token.
+
+## Reflection & Experiment Questions
+
+### 1. Why store `passwordHash` instead of plaintext passwords, and why set `select: false` on `passwordHash` in the User schema?
+- Plaintext passwords expose accounts immediately if a database dump leaks, whereas `bcrypt` adds a unique random salt per user and slows down offline cracking.
+- `select: false` keeps `passwordHash` out of normal `User` queries unless explicitly requested via `.select("+passwordHash")` during login, and `toJSON()` strips it as an extra safeguard.
+
+### 2. Why return `401` with the same error message for both an unknown email and a wrong password during login?
+- An identical `401` response prevents attackers from enumerating which email addresses are registered in the database.
+
+### 3. Why compute `owner` on the server from `req.user.id` instead of accepting `req.body.owner`?
+- Computing `owner` from the verified JWT subject on the server prevents users from spoofing another user's ID in request bodies.
+
+### 4. Why return `404 Not Found` rather than `403 Forbidden` when a user requests or modifies a book owned by someone else?
+- Scoped queries (`{ _id: id, owner: req.user.id }`) treat out-of-scope records as not found within the user's collection without confirming their existence under another account.
+
+### 5. What happens when a JWT payload is modified without re-signing with `JWT_SECRET`, and what happens after token expiration?
+- Tampering with the payload invalidates the HMAC signature, so `jwt.verify()` fails and `requireAuth` returns `401 Unauthorized` with `WWW-Authenticate: Bearer`.
+- After `exp`, `jwt.verify()` throws `TokenExpiredError` -> `401 Unauthorized`; on the React client, `request.js` triggers the `401` callback, clears stored session data, sets `Your session has expired`, and redirects to `/login`.
+
+### 6. Why must `cors()` run before `requireAuth`, and why should `requestLogger` avoid logging bodies or `Authorization` headers?
+- Browser `OPTIONS` preflight requests arrive before cross-origin Bearer requests; running `cors()` first ensures preflights succeed without needing a token.
+- Skipping request bodies and `Authorization` headers in logs avoids writing passwords, tokens, or sensitive payloads to log output.
+
+### 7. Why store the JWT in `localStorage` for this assignment, what are its XSS/CSRF trade-offs, and why never store passwords in `localStorage`?
+- `localStorage` preserves session state across page reloads in a simple SPA setup and is not auto-attached like cookies, though any XSS flaw could expose JS-readable tokens.
+- Raw passwords must never be stored in `localStorage` because browser storage is accessible to client-side scripts/extensions, whereas tokens are scoped and time-limited.
