@@ -342,3 +342,14 @@ Keep-Alive: timeout=5
 ### 7. Why store the JWT in `localStorage` for this assignment, what are its XSS/CSRF trade-offs, and why never store passwords in `localStorage`?
 - `localStorage` preserves session state across page reloads in a simple SPA setup and is not auto-attached like cookies, though any XSS flaw could expose JS-readable tokens.
 - Raw passwords must never be stored in `localStorage` because browser storage is accessible to client-side scripts/extensions, whereas tokens are scoped and time-limited.
+
+## Self-Study & Challenges Faced
+
+### Self-Study Notes
+- Practiced Express 5 error handling, Mongoose schema transforms (`toJSON`, `select: false`), and collation-backed unique indexes for multi-user isolation.
+- Built React Router protected routes (`ProtectedRoute`) that preserve `location.state.from` and reset auth state cleanly on `401` responses.
+
+### Challenges Faced and Resolutions
+- **Docker daemon paused:** Resumed Docker Desktop and started MongoDB 8 via `docker compose up -d` before seeding.
+- **Environment setup:** Configured `server/.env` with a 32+ character `JWT_SECRET`, `SEED_PASSWORD`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` and ran `node --env-file=.env`.
+- **Port 3000 conflict during verification:** Stopped the earlier process on port 3000 so the updated server served all `curl --include` checks cleanly.
